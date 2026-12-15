@@ -31,7 +31,7 @@ WorkCurriculum is a **developmental capability engine** for adults at work — e
      - `"habit"`: Bounded cadence/practice experiment (e.g., 1–2 week handoff rhythm with graceful reset). **FORBIDDEN on Ring 1 Day-1 roots.**
    - **≤ 1–2 Week Bounded-Vehicle Rule**: Every `work_activity` skill's `3.0` criteria MUST be verifiable within a bounded **≤ 1–2 week** work vehicle (a single sprint, 1-week rotation, single release, or 1–2 week review cycle) — NEVER `"for 6 months"`, `"over a full year"`, `"at all times"`, or `"100% of the time"`.
    - **Default Unlock Gates at `2.0`**: Prefer whole-number `min_level: 2.0` prerequisites (reserve `3.0` gates only for genuine safety or high-risk operational hazards; never use fractional `min_level` like `2.5`).
-   - **Individual Tracks (`ind-*`)**: If authoring a bespoke individual-track pack for a specific team member (user ID `<uid>`), name the pack ID **`ind-u<uid>-<slug>`**, prefix all domain and skill IDs with **`ind-u<uid>-`** (or `ind-`), and ALWAYS set `"peer_mentorable": false` on every skill. Shared-pack skills default to `"peer_mentorable": true`.
+   - **Individual Tracks (`ind-*`)**: If authoring a bespoke individual-track pack for a specific team member (user ID `<uid>`), name the pack ID **`ind-u<uid>-<slug>`** (max 64 chars, lowercase letters/digits/`_`/`-`, no dots), prefix all domain and skill IDs with **`ind-u<uid>-`** (or `ind-`), and ALWAYS set `"peer_mentorable": false` on every skill. Shared-pack IDs cannot start with `ind-` or equal `local-custom`, and shared skills default to `"peer_mentorable": true`.
 3. **Gordon L.E.T. Autonomy & Psychological Safety**:
    - Frame names, summaries, and criteria around capability, autonomy, and shared operational clarity.
    - `4.0` mentoring criteria must model Active Listening, safe struggle, and descriptive criterion-based feedback — never taking over or lecturing.
@@ -53,6 +53,11 @@ Follow the JSON Schemas in `schemas/` (`pack.schema.json`, `domain.schema.json`,
     └── skills/<skill-slug>.json       # id: "<domain-id>.<skill-slug>"
 ```
 
+**Tree Grouping, Rings, IDs & Icons**:
+- **ID rules (strict server import parity)**: `pack.id` and `domain.id` MUST match `^[a-z0-9][a-z0-9_-]{0,63}$` (max 64 chars, no dots). `skill.id` MUST match `<domain_id>.<slug>` (each segment 1–64 chars of `[a-z0-9_-]`).
+- **Tree grouping (`pack.json`)**: Set `"tree_id"`, `"tree_name"`, `"tree_description"`, `"ring_titles"` (e.g. `{"1": "RING 1 · FOUNDATIONS", "2": "RING 2 · APPLIED OPERATIONS"}`), and `"ring_horizon_label"` (e.g. `"Advanced Tracks Ahead"`) so your workplace tree gets clean headers instead of generic fallbacks. Multiple packs sharing the same `"tree_id"` merge onto one skill tree.
+- **Icons (`icons/<name>.svg` or built-in keys)**: Place clean 24×24 monochrome SVGs in `icons/<icon-name>.svg` (no `<script>`, `<style>`, `<use>`, `on*`, or external `href`; max `<g>` nesting depth 32) and reference `<icon-name>` in `domain.icon` or `skill.badge_icon`. Built-in icon keys include `shield`, `compass`, `flame`, `wrench`, `cpu`, `heart`, `book`, `scale`, `users`, `leaf`, `globe`, `star`, `briefcase`, `terminal`, `lock`, `chart`.
+
 **Resource rules**:
 - `type`: `"book"`, `"video"`, `"guide"`, `"interactive"`, `"runbook"`, `"sandbox"`, or `"internal"`.
 - `experience_level`: `"foundational"`, `"practitioner"`, `"senior"`, or `"all-levels"`.
@@ -64,18 +69,35 @@ Follow the JSON Schemas in `schemas/` (`pack.schema.json`, `domain.schema.json`,
 - Set `"partial_coverage": true` if covering only a subset of domain skills (otherwise cover 100% of domain skills).
 - For every covered skill: **3–4 questions** (4 required if `scale["2.0"].criteria` has 4 bullets), covering **every** `criterion_index` (`0..k-1`), 3–4 plausible non-unsure options of comparable length (exactly 1 `"correct": true`) + exactly 1 `"is_unsure": true` option (`"I'm not sure yet"`), a concise 1-sentence `explanation`, and `"critical_safety": true` on high-risk operational/security rules (caps missed skill at `1.0`).
 
-### 4. Required Verification & Export Commands
+### 4. Required Verification, Human-Centered Quality Gate & Export
 
-After creating or editing pack files, run:
+After creating or editing pack files, run these **two** gates before handing off the bundle:
+
+#### Step A — Automated Schema, DAG & Method I Validation
+```bash
+python3 validate.py <pack-dir> --strict
+```
+Fix every single error reported by `validate.py --strict` until it exits with **0 errors**.
+
+#### Step B — 4-Lens Review Panel & 5-Persona Fresh Eyes Simulation
+Automated linting catches syntax and banned words, while human-centered review catches multidimensional skills, unlock bottlenecks, obvious quiz distractors, and real-world onboarding friction:
 
 ```bash
-# Shared team / org pack
-python3 validate.py <pack-dir> --strict
+# Generate a compact, secret-free Markdown dossier of the pack:
+python3 persona_sim_brief.py --pack <pack-dir>
+```
+
+1. **4-Lens Curriculum Design Review Panel**: Score the dossier against [`review/04-review-rubric.md`](review/04-review-rubric.md) across Marzano Rigor, Gordon L.E.T., Adult Learning / EPAs, and BJ Fogg Behavior Design.
+2. **5-Persona Fresh Eyes Simulation**: Follow [`review/persona-simulation.md`](review/persona-simulation.md) — evaluate the dossier from all 5 adversarial personas (Day-1 New Hire, Skeptical Senior Engineer, Time-Crunched Manager, Compliance/PIP-Minded Director, and Neurodivergent/Accessibility-First IC) and resolve every **P1** clarity, safety, unlock-bottleneck, or Method I finding.
+3. Re-run `python3 validate.py <pack-dir> --strict` after applying revisions.
+
+#### Step C — Export the Importable JSON Bundle
+```bash
+# Reusable DB pack (recommended default — assign to individuals, subtrees, or the org after import)
 python3 export_bundle.py <pack-dir> --scope shared_db --strict -o <pack-id>-bundle.json
 
-# Or individual track for user ID <uid> (pack ID must start with ind-u<uid>-)
-python3 validate.py <pack-dir> --strict
+# Or private individual track for user ID <uid> (pack ID must start with ind-u<uid>-)
 python3 export_bundle.py <pack-dir> --scope individual --owner-user-id <uid> --strict -o <pack-id>-bundle.json
 ```
 
-Fix every single error reported by `validate.py --strict` before presenting your work, and tell the user the exact exported `*-bundle.json` path ready to upload in WorkCurriculum (**Team → Curriculum & Packs → Encrypted DB Packs & Bundle Import**).
+Tell the user the exact exported `*-bundle.json` path ready to upload in WorkCurriculum (**Team → Curriculum & Sync → Encrypted DB Packs & Bundle Import**, where new packs are stored unassigned until explicitly assigned to specific people, manager subtrees, or the entire organization — or directly from a report's card on **Team → My team** for a private individual track).
